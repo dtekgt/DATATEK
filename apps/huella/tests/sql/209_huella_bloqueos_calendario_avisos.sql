@@ -100,6 +100,8 @@ select prueba.afirmar((select count(*) from public.dt_huella_avisos(:'neg')) = 0
 select public.dt_huella_avisar(array[:'canela']::uuid[]);
 select prueba.afirmar((select estado from public.dt_huella_avisos(:'neg') where mascota_id = :'canela') = 'pendiente', 'Canela queda con aviso pendiente');
 select prueba.afirmar(not exists (select 1 from public.dt_huella_avisos(:'neg') where mascota_id = :'luna'), 'Luna sigue sin aviso');
+select public.dt_huella_avisar(array[:'canela']::uuid[]);
+select prueba.afirmar((select estado from public.dt_huella_avisos(:'neg') where mascota_id = :'canela') = 'pendiente', 'avisar otra vez (omitido por repetido) no tapa el aviso que sí salió');
 reset role;
 update public.recordatorios set estado = 'leido' where objeto_id = :'canela';
 select prueba.como(:'dueno'); set role authenticated;

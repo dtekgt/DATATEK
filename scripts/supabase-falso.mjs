@@ -89,6 +89,13 @@ export function manejador(db, registro = []) {
           if (ruta) return route.fulfill(vistas.length ? J(200, { signedURL: enlace(ruta) }) : J(400, { statusCode: '404', error: 'not_found', message: 'Object not found' }))
           return route.fulfill(J(200, rutas.map((p) => (vistas.includes(p) ? { path: p, error: null, signedURL: enlace(p) } : { path: p, error: 'Either the object does not exist or you do not have access to it', signedURL: null }))))
         }
+        // Borrar (remove de supabase-js: DELETE con {prefixes}): DELETE con las reglas del bucket; devuelve lo que sí se borró.
+        if (!firma && req.method() === 'DELETE' && !ruta) {
+          const rutas = (req.postDataJSON?.() ?? {}).prefixes || []
+          const borradas = await como(db, uid, async () => (await db.query('delete from storage.objects where bucket_id = $1 and name = any($2::text[]) returning name', [bucket, rutas])).rows)
+          registro.push({ tipo: 'borrado', bucket, rutas: rutas.length, borradas: borradas.length })
+          return route.fulfill(J(200, borradas.map((b) => ({ name: b.name, bucket_id: bucket }))))
+        }
         if (firma && req.method() === 'GET') {
           return route.fulfill({ status: 200, headers: { 'content-type': 'image/png', 'access-control-allow-origin': '*' }, body: Buffer.from(PNG_1x1, 'base64') })
         }

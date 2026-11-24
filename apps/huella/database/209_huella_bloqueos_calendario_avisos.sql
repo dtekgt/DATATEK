@@ -129,7 +129,9 @@ begin
   order by dias.dia;
 end $$;
 
--- El último aviso de vacuna de cada mascota en los últimos 60 días (los que encola 203: antes de vencer y atrasada).
+-- El último aviso de vacuna de cada mascota en los últimos 60 días (los que encola 203: antes de vencer y atrasada). Manda el
+-- último que SÍ salió (pendiente, enviado o leído): apretar «avisar» dos veces deja un «omitido» por repetido que no debe
+-- tapar al que salió. Si ninguno salió, el último omitido o fallido (la pantalla lo cuenta como «sin aviso»).
 create or replace function public.dt_huella_avisos(p_negocio uuid)
 returns table (mascota_id uuid, en timestamptz, estado text)
 language plpgsql stable security definer set search_path = public as $$
@@ -140,7 +142,7 @@ begin
   select distinct on (r.objeto_id) r.objeto_id, r.creado_en, r.estado from public.recordatorios r
   where r.negocio_id = p_negocio and r.objeto = 'mascota' and r.plantilla in ('huella_vacuna_antes', 'huella_vacuna_atrasada')
     and r.creado_en > now() - interval '60 days'
-  order by r.objeto_id, r.creado_en desc;
+  order by r.objeto_id, (r.estado in ('pendiente', 'enviado', 'leido')) desc, r.creado_en desc;
 end $$;
 
 alter table public.huella_bloqueos enable row level security;
