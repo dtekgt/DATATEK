@@ -145,3 +145,49 @@ a.cifra:hover { border-color: var(--acento); }
   .cabecera .pestanas a.activa { box-shadow: inset 0 3px 0 var(--acento); }
   .contenido { padding-bottom: 84px; }
 }
+
+/* Calendario del mes (209): igual que el de Fuego, con vacunas puestas, por vencer y días bloqueados. */
+.mes { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.mes-cab { font-size: 11px; font-weight: 600; color: var(--tinta-2); text-align: center; padding: 4px 0; }
+.mes-dia { min-height: 92px; display: flex; flex-direction: column; gap: 3px; align-items: stretch; text-align: left; padding: 6px; border: 1px solid var(--linea); border-radius: 8px; background: #fff; font: inherit; color: inherit; cursor: pointer; min-width: 0; }
+.mes-dia:hover { border-color: var(--acento); }
+.mes-dia.otro-mes { background: transparent; color: var(--tinta-2); border-style: dashed; }
+.mes-dia.hoy .mes-num { color: var(--acento-oscuro); font-weight: 700; }
+.mes-dia.bloqueado { background: repeating-linear-gradient(135deg, #fff, #fff 6px, var(--linea-suave) 6px, var(--linea-suave) 12px); }
+.mes-num { font-size: 13px; }
+.mes-visita { font-size: 11px; line-height: 1.2; padding: 2px 4px; border-radius: 4px; background: var(--acento-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mes-visita.puestas { background: var(--bien-fondo); color: var(--bien-texto); }
+.mes-visita.vencen { background: var(--aviso-fondo); color: var(--aviso-texto); }
+.mes-visita.bloqueo { background: var(--linea-suave); color: var(--tinta-2); }
+.mes-cuenta { display: none; font-size: 11px; font-weight: 700; color: var(--acento-oscuro); }
+.mes-puntos { display: flex; gap: 2px; justify-content: center; margin-top: 2px; }
+.punto-cal { display: inline-block; width: 8px; height: 8px; border-radius: 4px; vertical-align: middle; }
+.punto-cal.puestas { background: var(--bien); }
+.punto-cal.vencen { background: var(--aviso); }
+@media (max-width: 760px) {
+  .mes-dia { min-height: 52px; padding: 4px; align-items: center; }
+  .mes-visita { display: none; }
+  .mes-cuenta { display: block; text-align: center; }
+}
+
+/* Hoja de placas QR para imprimir (para el grabador o stickers de prueba): 4 por fila en carta. */
+.hoja-placas { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.placa-qr { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 26px 8px 10px; border: 1px dashed #D6D3D1; border-radius: 10px; background: #fff; color: #000; min-width: 0; }
+.placa-qr.fuera { opacity: 0.4; }
+.placa-qr .qr-svg { width: 112px; height: 112px; display: block; }
+.placa-qr-codigo { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; overflow-wrap: anywhere; text-align: center; }
+.placa-qr-marca { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--acento-oscuro); text-align: center; }
+.placa-qr-elegir { position: absolute; top: 4px; right: 6px; font-size: 12px; display: flex; align-items: center; gap: 4px; }
+@page placas { size: letter; margin: 0.5in; }
+@media print {
+  .cabecera, .franja { display: none !important; }
+  .contenido { padding: 0; max-width: none; }
+  .hoja-placas { page: placas; grid-template-columns: repeat(4, 1.75in); gap: 0.15in; justify-content: center; }
+  .placa-qr { width: 1.75in; padding: 0.08in; border: 1px dashed #bbb; break-inside: avoid; }
+  .placa-qr.fuera { display: none; }
+  .placa-qr .qr-svg { width: 1.3in; height: 1.3in; }
+}
+
+/* Stock (210) */
+.existencia { font-size: 20px; font-weight: 700; line-height: 1; white-space: nowrap; }
+.existencia.baja { color: var(--mal-texto); }

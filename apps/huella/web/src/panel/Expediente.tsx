@@ -91,7 +91,7 @@ function FotoPerfil({ m, alCambiar }: { m: TExp; alCambiar: (t: string) => void 
   return (
     <>
       <input ref={entrada} type="file" accept="image/*" capture="environment" className="oculto-archivo" aria-label={`Foto de ${m.nombre}`}
-        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) acc.correr(async () => { await Huella.ponerFoto(negocio!.negocio_id, m.id, f); alCambiar(`Foto de ${m.nombre} guardada.`) }) }} />
+        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) acc.correr(async () => { await Huella.ponerFoto(negocio!.negocio_id, m.id, f, m.foto); alCambiar(`Foto de ${m.nombre} guardada.`) }) }} />
       <button className="btn btn-sec" disabled={acc.ocupado} onClick={() => entrada.current?.click()}>{acc.ocupado ? 'Subiendo foto…' : m.foto ? 'Cambiar foto' : 'Poner foto'}</button>
       {acc.error && <Error texto={acc.error} />}
     </>
