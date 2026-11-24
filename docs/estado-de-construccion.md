@@ -1,11 +1,11 @@
 # Estado de la construcción
 
-Actualizado: 23 nov 2026. Plan: `docs/antes-de-construir/6-plan-de-construccion.md`.
+Actualizado: 24 nov 2026. Plan: `docs/antes-de-construir/6-plan-de-construccion.md`.
 
 **Supabase compartido (`xlhaktvymmbnpotkmdct`), corrido el 23 y 24 nov 2026 con todas las verificaciones en true:** núcleo 01–09,
 Flota 100–106, Huella 200–207, Fuego 300–309, Colonia 400–407 y Obra 500–507 (lista exacta en `database/corridas-en-supabase.txt`). Lo corrido
 NO se cambia en su lugar: todo cambio va en un archivo nuevo (núcleo 10+, Flota 107+, Huella 209+, Fuego 311+, Colonia 408+,
-Obra 508+). **Pendiente de correr: Huella 208 (foto en la placa perdida) y Fuego 310 (locales de una importación).** `npm run supabase:pendientes` arma un solo archivo con lo que falte y su verificación.
+Obra 508+). **Pendiente de correr: Huella 208 (foto en la placa perdida), Huella 209–211 (bloqueos/calendario/avisos, stock, fotos viejas) y Fuego 310 (locales de una importación).** `npm run supabase:pendientes` arma un solo archivo con lo que falte y su verificación.
 
 ## Etapa 0 · Núcleo
 
@@ -67,6 +67,32 @@ administración; cuando Meta la apruebe, se encola desde `dt_colonia_reportar`.
 | Importar clientes, locales y extintores | Hecho | `307` (ya existía), `panel/Importar.tsx` con `nucleo/importador`, vista previa y deshacer 24 h |
 | Préstamos (prestar y devolver) | Hecho | `304` + `309` (`dt_fuego_extintores_propios`), `panel/Prestamos.tsx`; se cobra con la visita de hoy si la hay |
 | Calendario del mes | Hecho | `309` (`dt_fuego_calendario`), `panel/Calendario.tsx` |
+
+## Huella · brechas contra el machote (24 nov 2026)
+
+Comparado con `docs/nichos/2-huella.md` y la auditoría de usabilidad. **Las tres migraciones están pendientes de correr en Supabase
+(209, 210 y 211, en ese orden; `npm run supabase:pendientes` las junta con su verificación).**
+
+| Pieza | Estado | Dónde |
+|---|---|---|
+| Bloqueos de agenda (cirugía, feriado, vacaciones) | Hecho | `209` (`huella_bloqueos`, `dt_huella_bloquear`, `dt_huella_cabe` con la misma firma: lo respetan agendar, mover y horas libres, también la familia), `panel/Agenda.tsx` |
+| Calendario del mes (citas, no vinieron, vacunas puestas y por vencer) | Hecho | `209` (`dt_huella_calendario`), «Por mes» en `panel/Agenda.tsx` |
+| Vencimientos: «Sin aviso» y «No leyeron el aviso» | Hecho | `209` (`dt_huella_avisos`; «leído» depende de que WhatsApp lo reporte), `panel/Vacunas.tsx` |
+| Dirección del domicilio en el mapa | Hecho | `panel/Agenda.tsx` (enlace de Google Maps) |
+| Stock (vacunas, medicamentos, alimento) | Hecho | `210` (la dosis del día descuenta sola por trigger; corregirla devuelve), `panel/Stock.tsx`, aviso en «Hoy» y «Más» |
+| Placas: hoja de QR para imprimir, enlace para grabar el NFC, CSV para el grabador | Hecho | `panel/Placas.tsx` (`qrcode-generator` 2.0.4, como Fuego) |
+| Fotos de perfil viejas | Hecho | `211` (regla de borrado: solo perfil, nunca la actual, con más de 1 h, personal con `ver_clientes`); al cambiar la foto se borra la anterior y «Más» libera las que quedaron |
+| Ataques 20 | Hecho | `290_ataques.sql` |
+
+Queda sin hacer, a propósito:
+- **Depende de terceros o de Dominic:** avisos por WhatsApp de verdad (plantillas `huella_*` aprobadas por Meta), cobro real con Recurrente,
+  FEL, SMS; validar con una veterinaria y un groomer (machote, sección 12).
+- **Cupos de guardería y baño por puesto (H-18) y puntos del cliente (H-28):** conviene validar primero con un negocio cómo los cuentan.
+- **Página pública del negocio (machote, sección 6):** abrir servicios y horario a `anon` es una decisión de seguridad que el plan
+  (H-06) todavía no toma; la búsqueda pública por microchip sigue cerrada a propósito (ataque 17).
+- **Familia que comparte desde su teléfono:** hoy invita la clínica (titular o «solo consulta»); que la familia invite a otra persona de la
+  casa toca el núcleo (`dt_invitar`).
+- **Ruta del groomer a domicilio en el mapa:** la agenda ordena por hora y cada dirección abre en el mapa; armar la ruta es otro paso.
 
 ## Lo que necesita a Dominic para publicar Flota
 
