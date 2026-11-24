@@ -1,5 +1,5 @@
 // Hoy: lo que la clínica ve al entrar. Cifras, las citas del día (atendida / no vino con un toque), lo que hay que hacer
-// (necesidades con su botón) y las vacunas que vencen, con «Avisar». Cada parte sale según la capacidad de quien entra.
+// (necesidades con su botón), lo que se acaba del stock y las vacunas que vencen, con «Avisar». Cada parte sale según la capacidad de quien entra.
 import { Link } from 'react-router-dom'
 import { useSesion } from '@nucleo/acceso/Sesion'
 import { Chip, useAvisoDeshacer } from '@nucleo/controles'
@@ -22,6 +22,8 @@ export function Hoy() {
   const venc = useCarga(() => (puede('ver_clientes') ? Huella.vencimientos(neg, 15) : Promise.resolve([])), [neg])
   const necesidades = useCarga(() => (puede('ver_panel') ? Nucleo.necesidades(neg) : Promise.resolve([] as Necesidad[])), [neg])
   const cobros = useCarga(() => (puede('ver_dinero') ? Nucleo.cobros(neg) : Promise.resolve(null)), [neg])
+  const stock = useCarga(() => Huella.stock(neg), [neg])
+  const bajos = (stock.datos || []).filter((p) => p.bajo)
   const acc = useAccion()
   const aviso = useAvisoDeshacer()
 
@@ -78,6 +80,13 @@ export function Hoy() {
             </div>
           ))}
         </section>
+      )}
+
+      {bajos.length > 0 && (
+        <div className="aviso-caja mal fila-entre envolver" style={{ flexDirection: 'row', marginBottom: 16 }}>
+          <div className="columna" style={{ gap: 2 }}><b>{bajos.length === 1 ? 'Se acaba 1 producto' : `Se acaban ${bajos.length} productos`}</b><span className="chico">{bajos.slice(0, 3).map((p) => `${p.nombre}: ${Number(p.cantidad)} ${p.unidad}`).join(' · ')}</span></div>
+          <Link className="btn btn-chico btn-sec" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }} to="/panel/stock">Ver el stock</Link>
+        </div>
       )}
 
       <div className="grilla-2">

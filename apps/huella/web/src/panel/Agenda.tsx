@@ -35,7 +35,7 @@ export function Agenda() {
       <div className="titulo-pagina">
         <div><h1>Agenda</h1><span className="suave">{vista === 'mes' ? 'Citas y vacunas del mes' : dia === hoyGT() ? `Hoy, ${textoFecha(dia)}` : textoFecha(dia).replace(/^./, (x) => x.toUpperCase())}</span></div>
         <div className="fila envolver" style={{ alignItems: 'flex-end' }}>
-          <BotonesSel valor={vista} alCambiar={(v) => verVista(v)} opciones={[{ valor: 'dia', texto: 'Día' }, { valor: 'mes', texto: 'Mes' }]} />
+          <BotonesSel valor={vista} alCambiar={(v) => verVista(v)} opciones={[{ valor: 'dia', texto: 'Por día' }, { valor: 'mes', texto: 'Por mes' }]} />
           {vista === 'dia' && <>
             <button className="btn btn-sec" aria-label="Día anterior" onClick={() => setDia(sumarDias(dia, -1))}>‹</button>
             <div style={{ width: 240, maxWidth: '100%' }}><Fecha rotulo="Día" valor={dia} alCambiar={setDia} /></div>
