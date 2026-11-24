@@ -1,4 +1,4 @@
--- Huella · ataques (docs/antes-de-construir/2-seguridad.md): comunes 1–10 y de Huella 15–19.
+-- Huella · ataques (docs/antes-de-construir/2-seguridad.md): comunes 1–10 y de Huella 15–20.
 -- Cada «ok» es un ataque que NO funcionó. Lo corre apps/huella/tests/seguridad/ataque.mjs --estricto.
 select prueba.crear_usuario('+50255550001') as plat \gset
 select prueba.crear_usuario('+50255550002') as dueno \gset
@@ -133,4 +133,30 @@ select prueba.afirmar((select count(*) from storage.objects where bucket_id = 'h
 reset role;
 select prueba.anonimo(); set role anon;
 select prueba.afirmar((select count(*) from storage.objects where bucket_id = 'huella-fotos') = 0, '19f · sin sesión tampoco');
+reset role;
+
+-- 20. Bloqueos, stock y fotos viejas (209–211): otra clínica, una cuenta nueva o sin sesión no cierran la agenda ajena,
+-- no inventan existencias ni borran fotos.
+select prueba.como(:'dueno'); set role authenticated;
+select public.dt_huella_guardar_producto(:'neg', null, 'Antirrábica', 'vacuna', 'dosis', 2, 'Antirrábica') as prod \gset
+reset role;
+insert into storage.objects (bucket_id, name, created_at) values ('huella-fotos', :'neg' || '/' || :'canela' || '/perfil/vieja-20.jpg', now() - interval '2 days');
+select prueba.como(:'dueno2'); set role authenticated;
+select prueba.debe_fallar($$ select public.dt_huella_bloquear('$$ || :'neg' || $$', null, now() + interval '1 day', now() + interval '2 days', 'Sabotaje') $$, '20a · otra clínica no bloquea la agenda ajena');
+select prueba.debe_fallar($$ select public.dt_huella_mover_stock('$$ || :'prod' || $$', 'entrada', 99) $$, '20b · ni mueve su stock');
+select prueba.debe_fallar($$ select * from public.dt_huella_fotos_viejas('$$ || :'neg' || $$') $$, '20c · ni lista sus fotos viejas');
+delete from storage.objects where bucket_id = 'huella-fotos';
+reset role;
+select prueba.afirmar(exists (select 1 from storage.objects where name like '%vieja-20.jpg'), '20d · ni borra sus fotos');
+select prueba.como(:'atacante'); set role authenticated;
+select prueba.debe_fallar($$ select * from public.dt_huella_stock('$$ || :'neg' || $$') $$, '20e · una cuenta nueva no ve el stock');
+select prueba.debe_fallar($$ insert into public.huella_bloqueos (negocio_id, desde, hasta, motivo) values ('$$ || :'neg' || $$', now(), now() + interval '1 hour', 'directo') $$, '20f · ni escribe bloqueos directo');
+reset role;
+select prueba.como(:'familia'); set role authenticated;
+delete from storage.objects where bucket_id = 'huella-fotos';
+select prueba.debe_fallar($$ select * from public.dt_huella_calendario('$$ || :'neg' || $$', (now() at time zone 'America/Guatemala')::date, (now() at time zone 'America/Guatemala')::date) $$, '20g · la familia no ve el calendario de la clínica');
+reset role;
+select prueba.afirmar(exists (select 1 from storage.objects where name like '%vieja-20.jpg'), '20h · la familia tampoco borra fotos');
+select prueba.anonimo(); set role anon;
+select prueba.debe_fallar($$ select public.dt_huella_quitar_bloqueo(gen_random_uuid()) $$, '20i · sin sesión no llega a las funciones nuevas');
 reset role;
