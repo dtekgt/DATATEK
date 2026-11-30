@@ -58,6 +58,12 @@ begin
   perform public.dt_huella_registrar_consulta(canela, 'Revisión de oído', 'Otitis leve', 'Gotas óticas por 7 días', 'Dueña muy atenta; revisar en 10 días',
     'Ponerle las gotas dos veces al día', 12.4, 38.6, 'clinica', '{}', '[{"nombre": "Otomax gotas", "dosis": "4 gotas", "cada_horas": 12, "dias": 7}]');
 
+  -- Stock (210): la antirrábica ligada al plan, con 3 dosis y mínimo 5 (sale «por acabarse»), y croquetas de sobra.
+  pl := public.dt_huella_guardar_producto(neg, null, 'Antirrábica Nobivac', 'vacuna', 'dosis', 5, 'Antirrábica');
+  perform public.dt_huella_mover_stock(pl, 'entrada', 3, 'Llegó del proveedor');
+  pl := public.dt_huella_guardar_producto(neg, null, 'Croquetas cachorro 2 kg', 'alimento', 'bolsas', 2);
+  perform public.dt_huella_mover_stock(pl, 'entrada', 10);
+
   perform public.dt_huella_crear_placas(neg, 5);
   select id into pl from public.placas where negocio_id = neg and mascota_id is null order by creada_en limit 1;
   perform public.dt_huella_asignar_placa(pl, canela);
@@ -65,6 +71,8 @@ begin
   perform prueba.como(null);
   -- El paseador entra a ver a las mascotas de Ana, «solo consulta».
   insert into public.cliente_personas (cliente_id, persona_id, rol) values (ana, paseador, 'consulta');
+  -- Una foto de perfil de Rocky que se cambió hace días y quedó en el bucket (211: «Fotos viejas»).
+  insert into storage.objects (bucket_id, name, created_at) values ('huella-fotos', neg || '/' || rocky || '/perfil/rocky-vieja.jpg', now() - interval '3 days');
 
   -- Citas de hoy (ya llegaron, para marcar atendida / no vino) y del martes de la otra semana.
   insert into public.citas (negocio_id, mascota_id, servicio_id, carril, inicio, duracion_min, estado, pedida_por, notas)

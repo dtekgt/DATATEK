@@ -15,6 +15,8 @@ const Agenda = lazy(() => import('./panel/Agenda').then((m) => ({ default: m.Age
 const Mascotas = lazy(() => import('./panel/Mascotas').then((m) => ({ default: m.Mascotas })))
 const Expediente = lazy(() => import('./panel/Expediente').then((m) => ({ default: m.Expediente })))
 const Vacunas = lazy(() => import('./panel/Vacunas').then((m) => ({ default: m.Vacunas })))
+const Stock = lazy(() => import('./panel/Stock').then((m) => ({ default: m.Stock })))
+const Placas = lazy(() => import('./panel/Placas').then((m) => ({ default: m.Placas })))
 const Mas = lazy(() => import('./panel/Mas').then((m) => ({ default: m.Mas })))
 const MisMascotas = lazy(() => import('./cliente/MisMascotas').then((m) => ({ default: m.MisMascotas })))
 const MascotaFamilia = lazy(() => import('./cliente/Mascota').then((m) => ({ default: m.MascotaFamilia })))
@@ -111,6 +113,8 @@ export function App() {
         <Route path="mascotas/:id" element={<Expediente />} />
         <Route path="vacunas" element={<Vacunas />} />
         <Route path="mas" element={<Mas />} />
+        <Route path="stock" element={<Stock />} />
+        <Route path="placas" element={<Placas />} />
         <Route index element={<Navigate to={inicioPanel} replace />} />
       </Route>
       <Route path="/mi" element={negocio?.como === 'cliente' ? <MarcoFamilia /> : <Navigate to="/panel" replace />}>

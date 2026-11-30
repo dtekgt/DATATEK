@@ -5,11 +5,17 @@ import { Link } from 'react-router-dom'
 import { useSesion } from '@nucleo/acceso/Sesion'
 import { BotonesSel, Contador, Filtros, useAvisoDeshacer } from '@nucleo/controles'
 import { useAccion, useCarga } from '@nucleo/datos/useCarga'
-import { Huella, type Especie, type VacunaPlan, type Vencimiento } from '../datos'
+import { Huella, type Aviso, type Especie, type VacunaPlan, type Vencimiento } from '../datos'
 import { ChipVacuna, Error, dia } from '../comun'
 
-type F = 'todas' | 'vencidas' | 'mes' | 'sin_cita'
-const EN: Record<F, (v: Vencimiento) => boolean> = { todas: () => true, vencidas: (v) => v.estado === 'vencida', mes: (v) => v.dias >= 0 && v.dias <= 30, sin_cita: (v) => !v.cita_agendada }
+// «Sin aviso»: nunca se le avisó en 60 días (o el aviso no salió). «Sin leer»: se avisó y WhatsApp no reporta que lo leyó.
+type F = 'todas' | 'vencidas' | 'mes' | 'sin_cita' | 'sin_aviso' | 'sin_leer'
+const SALIO = new Set(['pendiente', 'enviado', 'leido'])
+const EN: Record<F, (v: Vencimiento, a?: Aviso) => boolean> = {
+  todas: () => true, vencidas: (v) => v.estado === 'vencida', mes: (v) => v.dias >= 0 && v.dias <= 30, sin_cita: (v) => !v.cita_agendada,
+  sin_aviso: (_v, a) => !a || !SALIO.has(a.estado), sin_leer: (_v, a) => !!a && (a.estado === 'pendiente' || a.estado === 'enviado'),
+}
+const TEXTO_AVISO: Record<string, string> = { pendiente: 'aviso en cola', enviado: 'avisado, sin leer', leido: 'leyó el aviso', fallo: 'el aviso falló', omitido: 'aviso no enviado' }
 
 export function Vacunas() {
   const { puede } = useSesion()
@@ -28,13 +34,15 @@ function Vencimientos() {
   const { negocio, puede } = useSesion()
   const neg = negocio!.negocio_id
   const venc = useCarga(() => Huella.vencimientos(neg, 60), [neg])
+  const avisos = useCarga(() => Huella.avisos(neg), [neg])
+  const avisoDe = useMemo(() => new Map((avisos.datos || []).map((a) => [a.mascota_id, a])), [avisos.datos])
   const [f, setF] = useState<F>('todas')
   const [sel, setSel] = useState<Set<string>>(new Set())
   const acc = useAccion()
   const aviso = useAvisoDeshacer()
   const todas = venc.datos || []
-  const lista = useMemo(() => todas.filter(EN[f]), [todas, f])
-  const n = (x: F) => todas.filter(EN[x]).length
+  const lista = useMemo(() => todas.filter((v) => EN[f](v, avisoDe.get(v.mascota_id))), [todas, f, avisoDe])
+  const n = (x: F) => todas.filter((v) => EN[x](v, avisoDe.get(v.mascota_id))).length
   const puedeAvisar = puede('enviar_recordatorios')
   const mascotasSel = [...sel]
   const alternar = (id: string) => setSel((s) => { const x = new Set(s); if (x.has(id)) x.delete(id); else x.add(id); return x })
@@ -42,6 +50,7 @@ function Vencimientos() {
     const r = await Huella.avisar(mascotasSel)
     aviso.mostrar(`Avisamos a ${r.enviados} ${r.enviados === 1 ? 'familia' : 'familias'} por WhatsApp${r.omitidos ? ` · ${r.omitidos} ya tenían aviso o no tienen teléfono` : ''}.`)
     setSel(new Set())
+    avisos.recargar()
   })
   const visiblesConTel = [...new Set(lista.filter((v) => v.telefono).map((v) => v.mascota_id))]
   return (
@@ -52,8 +61,8 @@ function Vencimientos() {
           <button className="btn btn-chico" disabled={!sel.size || acc.ocupado} onClick={avisar}>Avisar{sel.size ? ` a ${sel.size}` : ''}</button>
         </div>}
       </div>
-      <Filtros valor={f} alCambiar={setF} opciones={[{ valor: 'todas', texto: 'Todas', n: n('todas') }, { valor: 'vencidas', texto: 'Vencidas', n: n('vencidas') }, { valor: 'mes', texto: 'Vencen en 30 días', n: n('mes') }, { valor: 'sin_cita', texto: 'Sin cita', n: n('sin_cita') }]} />
-      <Error texto={venc.error || acc.error} />
+      <Filtros valor={f} alCambiar={setF} opciones={[{ valor: 'todas', texto: 'Todas', n: n('todas') }, { valor: 'vencidas', texto: 'Vencidas', n: n('vencidas') }, { valor: 'mes', texto: 'Vencen en 30 días', n: n('mes') }, { valor: 'sin_cita', texto: 'Sin cita', n: n('sin_cita') }, { valor: 'sin_aviso', texto: 'Sin aviso', n: n('sin_aviso') }, { valor: 'sin_leer', texto: 'No leyeron el aviso', n: n('sin_leer') }]} />
+      <Error texto={venc.error || avisos.error || acc.error} />
       {venc.cargando ? <p className="cargando">Cargando…</p> : lista.length === 0 ? <p className="vacio">Nada aquí.</p> : (
         <div className="lista-filas">
           {lista.map((v) => (
@@ -61,7 +70,7 @@ function Vencimientos() {
               <div className="fila" style={{ minWidth: 0, flex: '1 1 220px', gap: 12 }}>
                 {puedeAvisar && <input type="checkbox" className="casilla-grande" aria-label={`Elegir a ${v.mascota}`} disabled={!v.telefono} checked={sel.has(v.mascota_id)} onChange={() => alternar(v.mascota_id)} />}
                 <div style={{ minWidth: 0 }}><div className="titulo"><Link to={`/panel/mascotas/${v.mascota_id}`}>{v.mascota}</Link> · {v.vacuna}</div>
-                  <div className="sub">{v.dueno}{v.telefono ? '' : ' · sin teléfono'}{v.cita_agendada ? ' · ya tiene cita' : ''} · {dia(v.proxima)}</div></div>
+                  <div className="sub">{v.dueno}{v.telefono ? '' : ' · sin teléfono'}{v.cita_agendada ? ' · ya tiene cita' : ''} · {dia(v.proxima)}{avisoDe.get(v.mascota_id) ? ` · ${TEXTO_AVISO[avisoDe.get(v.mascota_id)!.estado]} el ${dia(avisoDe.get(v.mascota_id)!.en)}` : ''}</div></div>
               </div>
               <ChipVacuna estado={v.estado} proxima={v.proxima} />
             </div>

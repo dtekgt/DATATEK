@@ -1,4 +1,5 @@
-// «Más»: cobros, servicios (duración y precio) y horario por carril, placas en stock, suscripción, Recurrente, equipo y salir.
+// «Más»: cobros, stock, servicios (duración y precio) y horario por carril, placas en stock (con la hoja para imprimir),
+// fotos viejas, suscripción, Recurrente, equipo y salir.
 // Las piezas comunes vienen de nucleo/panel; cada sección aparece según la capacidad.
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -21,9 +22,11 @@ export function Mas() {
   return (
     <div className="columna" style={{ gap: 20 }}>
       {puede('ver_dinero') && <Cobros />}
+      {puede('ver_agenda') && <ResumenStock negocio={neg} />}
       {puede('configurar_negocio') && <Servicios negocio={neg} />}
       {puede('configurar_negocio') && <HorarioCarril negocio={neg} />}
       {puede('ver_clientes') && <Placas negocio={neg} puedeCrear={puede('configurar_negocio')} />}
+      {puede('ver_clientes') && <FotosViejas negocio={neg} />}
       {puede('configurar_negocio') && <Suscripcion negocio={neg} />}
       {puede('configurar_negocio') && <Recurrente negocio={neg} marca="D-TEK Huella" />}
       {puede('configurar_negocio') && <Equipo negocio={neg} roles={[{ valor: 'tecnico', texto: 'Veterinario o groomer', sub: 'expediente y vacunas, sin dinero' }, { valor: 'jefe', texto: 'Administración', sub: 'agenda, avisos e importar' }, { valor: 'caja', texto: 'Recepción', sub: 'agenda y cobros' }]} />}
@@ -152,7 +155,8 @@ function Placas({ negocio, puedeCrear }: { negocio: string; puedeCrear: boolean 
   const perdidas = asignadas.filter((p) => p.modo_perdido)
   return (
     <section className="tarjeta">
-      <div><h2>Placas QR</h2><span className="suave chico">Cada placa lleva un código al azar; se asigna a una mascota desde su expediente.</span></div>
+      <div className="fila-entre envolver"><div><h2>Placas QR</h2><span className="suave chico">Cada placa lleva un código al azar; se asigna a una mascota desde su expediente.</span></div>
+        {lista.length > 0 && <Link className="btn btn-chico btn-sec" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }} to="/panel/placas">Imprimir QR y enlaces NFC</Link>}</div>
       <div className="fila envolver" style={{ gap: 32 }}>
         <div><div className="num" style={{ fontSize: 26 }}>{stock.length}</div><span className="suave chico">en stock</span></div>
         <div><div className="num" style={{ fontSize: 26 }}>{asignadas.length}</div><span className="suave chico">asignadas</span></div>
@@ -176,6 +180,44 @@ function Placas({ negocio, puedeCrear }: { negocio: string; puedeCrear: boolean 
         </div>
       )}
       {aviso.nodo}
+    </section>
+  )
+}
+
+// Stock: cuántos productos y cuáles se acaban; el detalle está en /panel/stock.
+function ResumenStock({ negocio }: { negocio: string }) {
+  const stock = useCarga(() => Huella.stock(negocio), [negocio])
+  const bajos = (stock.datos || []).filter((p) => p.bajo)
+  return (
+    <section className="tarjeta">
+      <div className="fila-entre envolver"><div><h2>Stock</h2><span className="suave chico">Vacunas, medicamentos y alimento. Las vacunas ligadas al plan se descuentan solas al aplicarlas.</span></div>
+        <Link className="btn btn-chico btn-sec" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }} to="/panel/stock">Ver el stock</Link></div>
+      <Error texto={stock.error} />
+      {stock.datos && (bajos.length ? (
+        <div className="aviso-caja mal" style={{ gap: 4 }}><b>{bajos.length === 1 ? 'Se acaba 1 producto' : `Se acaban ${bajos.length} productos`}</b><span className="chico">{bajos.slice(0, 4).map((p) => `${p.nombre} (${Number(p.cantidad)} ${p.unidad})`).join(' · ')}</span></div>
+      ) : <span className="chico suave">{stock.datos.length ? `${stock.datos.length} productos, ninguno por acabarse.` : 'Todavía no hay productos.'}</span>)}
+    </section>
+  )
+}
+
+// Fotos de perfil que ya no usa ninguna mascota (211): solo aparece si hay. La base decide qué se puede borrar.
+function FotosViejas({ negocio }: { negocio: string }) {
+  const viejas = useCarga(() => Huella.fotosViejas(negocio), [negocio])
+  const acc = useAccion()
+  const [listo, setListo] = useState('')
+  const n = viejas.datos?.length ?? 0
+  if (!n && !listo) return null
+  return (
+    <section className="tarjeta">
+      <div><h2>Fotos viejas</h2><span className="suave chico">Fotos de perfil que se cambiaron y ya no usa ninguna mascota. Las de consultas y etiquetas nunca se borran.</span></div>
+      <Error texto={viejas.error || acc.error} />
+      {listo ? <span className="chico" role="status" style={{ color: 'var(--bien-texto)', fontWeight: 600 }}>✓ {listo}</span> : (
+        <div className="fila envolver"><span className="chico">{n === 1 ? '1 foto vieja' : `${n} fotos viejas`}</span>
+          <button className="btn btn-chico btn-sec" disabled={acc.ocupado} onClick={() => acc.correr(async () => {
+            const borradas = await Huella.liberarFotos((viejas.datos || []).map((f) => f.archivo))
+            setListo(borradas === 1 ? 'Se borró 1 foto.' : `Se borraron ${borradas} fotos.`); viejas.recargar()
+          })}>Liberar espacio</button></div>
+      )}
     </section>
   )
 }

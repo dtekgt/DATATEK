@@ -1,5 +1,5 @@
 // Acceso a datos de Huella: un wrapper por función de la base (como DtekBackend en DtekPro). Ninguna pantalla llama a Supabase
-// directo. Las funciones y sus reglas están en apps/huella/database/200..207 (la fuente de verdad).
+// directo. Las funciones y sus reglas están en apps/huella/database/200..211 (la fuente de verdad).
 import { supabase, ErrorDeBase, enEspanol } from '@nucleo/datos/supabase'
 import { comprimirImagen } from '@nucleo/datos/fotos'
 
@@ -32,6 +32,12 @@ const MENSAJES: [RegExp, string][] = [
   [/rol_invalido/, 'Elegí cómo entra esa persona.'],
   [/archivo_invalido/, 'Esa foto no es de esta mascota. Subila otra vez.'],
   [/demasiadas_fotos/, 'Son demasiadas fotos (máximo 8 por consulta).'],
+  [/rango_pasado/, 'Ese rango ya pasó.'],
+  [/carril_invalido/, 'Elegí qué carril se bloquea.'],
+  [/falta_motivo/, 'Escribí el motivo.'],
+  [/no_alcanza/, 'No hay tanto en existencia: anotá primero la entrada o hacé un ajuste.'],
+  [/falta_nombre/, 'Escribí el nombre del producto.'],
+  [/huella_stock_nombre/, 'Ya hay un producto con ese nombre.'],
   [/no_existe/, 'No encontramos eso. Recargá la página.'],
 ]
 
@@ -123,6 +129,13 @@ export type PlacaDe = { codigo: string; modo_perdido: boolean; mensaje_perdido: 
 export type Escaneo = { en: string; lat: number | null; lng: number | null }
 export type PlacaPublica = { nombre: string; especie: Especie; raza: string | null; foto: string | null; perdida: boolean; mensaje: string | null; telefono: string | null; clinica: string }
 export type CobroCita = { cobro_id: string; monto: number; saldo: number; estado: string }
+export type Bloqueo = { id: string; carril: Carril | null; desde: string; hasta: string; motivo: string }
+export type DiaCalendario = { dia: string; citas: number; no_vinieron: number; puestas: number; vencen: number; bloqueado: boolean }
+export type EstadoAviso = 'pendiente' | 'enviado' | 'leido' | 'fallo' | 'omitido'
+export type Aviso = { mascota_id: string; en: string; estado: EstadoAviso }
+export type TipoProducto = 'vacuna' | 'medicamento' | 'alimento' | 'otro'
+export type Producto = { id: string; nombre: string; tipo: TipoProducto; unidad: string; cantidad: number; minimo: number; vacuna: string | null; bajo: boolean; ultimo_movimiento: string | null }
+export type MovimientoStock = { en: string; tipo: 'entrada' | 'salida' | 'ajuste' | 'dosis' | 'dosis_corregida'; cantidad: number; queda: number; motivo: string | null; quien: string | null }
 export type ResultadoImportar = {
   importacion: string; creados: number; actualizados: number; errores: { fila: number; mascota: string | null; motivo: string }[]
   necesidades: { tipo: string; titulo: string; detalle: string; cantidad: number; accion: string | null }[]
@@ -137,11 +150,21 @@ export const Huella = {
     rpc<string>('dt_huella_crear_mascota', { p_negocio: negocio, p_cliente: cliente, p_nombre: m.nombre, p_especie: m.especie, p_raza: m.raza, p_sexo: m.sexo, p_nacimiento: m.nacimiento, p_aprox: m.aprox, p_esterilizada: null, p_microchip: m.microchip }),
   editarMascota: (id: string, datos: Record<string, unknown>) => rpc<void>('dt_huella_editar_mascota', { p_mascota: id, p_datos: datos }),
   anotarPeso: (id: string, kg: number) => rpc<string>('dt_huella_anotar_peso', { p_mascota: id, p_kg: kg, p_fecha: null }),
-  // Foto de perfil (207): se sube y después se pone en la mascota.
-  ponerFoto: async (negocio: string, mascota: string, archivo: Blob) => {
+  // Foto de perfil (207): se sube y después se pone en la mascota. La anterior se borra (211): la base solo lo deja si ya
+  // no es la actual y tiene más de una hora; si no se puede, queda para «Liberar fotos viejas» en «Más».
+  ponerFoto: async (negocio: string, mascota: string, archivo: Blob, anterior: string | null = null) => {
     const ruta = await subirFoto(negocio, mascota, 'perfil', archivo)
     await rpc<void>('dt_huella_poner_foto', { p_mascota: mascota, p_archivo: ruta })
+    if (anterior && !/^(https?:|blob:|data:)/.test(anterior)) await supabase.storage.from(BUCKET).remove([anterior]).catch(() => null)
     return ruta
+  },
+  // Fotos de perfil que ya no usa ninguna mascota (211). Borrar las pide por el API de storage; la regla del bucket decide.
+  fotosViejas: (negocio: string) => rpc<{ archivo: string; subida: string }[]>('dt_huella_fotos_viejas', { p_negocio: negocio }),
+  liberarFotos: async (rutas: string[]) => {
+    if (!rutas.length) return 0
+    const { data, error } = await supabase.storage.from(BUCKET).remove(rutas)
+    if (error) throw new ErrorDeBase('No pudimos borrar las fotos. Probá otra vez.')
+    return (data || []).length
   },
   registrarDosis: async (negocio: string, mascota: string, vacuna: string, fecha: string, lote: string | null, etiqueta: Blob | null = null) => {
     const foto = etiqueta ? await subirFoto(negocio, mascota, 'etiqueta', etiqueta) : null
@@ -199,6 +222,20 @@ export const Huella = {
   // Cobro de citas (205)
   cobrarCita: (cita: string, monto: number | null) => rpc<string>('dt_huella_cobrar_cita', { p_cita: cita, p_monto: monto }),
   cobroDeCita: async (cita: string) => (await rpc<CobroCita[]>('dt_huella_cobro_de_cita', { p_cita: cita }))[0] ?? null,
+  // Bloqueos, calendario y avisos (209)
+  bloquear: (negocio: string, carril: Carril | null, desde: string, hasta: string, motivo: string) =>
+    rpc<{ id: string; citas_adentro: number }>('dt_huella_bloquear', { p_negocio: negocio, p_carril: carril, p_desde: desde, p_hasta: hasta, p_motivo: motivo }),
+  quitarBloqueo: (bloqueo: string) => rpc<void>('dt_huella_quitar_bloqueo', { p_bloqueo: bloqueo }),
+  bloqueos: (negocio: string, desde: string, hasta: string) => rpc<Bloqueo[]>('dt_huella_bloqueos', { p_negocio: negocio, p_desde: desde, p_hasta: hasta }),
+  calendario: (negocio: string, desde: string, hasta: string) => rpc<DiaCalendario[]>('dt_huella_calendario', { p_negocio: negocio, p_desde: desde, p_hasta: hasta }),
+  avisos: (negocio: string) => rpc<Aviso[]>('dt_huella_avisos', { p_negocio: negocio }),
+  // Stock (210)
+  stock: (negocio: string) => rpc<Producto[]>('dt_huella_stock', { p_negocio: negocio }),
+  guardarProducto: (negocio: string, id: string | null, p: { nombre: string; tipo: TipoProducto; unidad: string; minimo: number; vacuna: string | null; activo: boolean }) =>
+    rpc<string>('dt_huella_guardar_producto', { p_negocio: negocio, p_producto: id, p_nombre: p.nombre, p_tipo: p.tipo, p_unidad: p.unidad, p_minimo: p.minimo, p_vacuna: p.vacuna, p_activo: p.activo }),
+  moverStock: (producto: string, tipo: 'entrada' | 'salida' | 'ajuste', cantidad: number, motivo: string | null) =>
+    rpc<number>('dt_huella_mover_stock', { p_producto: producto, p_tipo: tipo, p_cantidad: cantidad, p_motivo: motivo }),
+  movimientosStock: (producto: string) => rpc<MovimientoStock[]>('dt_huella_movimientos_stock', { p_producto: producto }),
   // Importar (206)
   importar: (negocio: string, filas: unknown[], archivo: string | null, cuenta: unknown) =>
     rpc<ResultadoImportar>('dt_huella_importar', { p_negocio: negocio, p_filas: filas, p_archivo: archivo, p_cuenta: cuenta }),
