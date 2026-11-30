@@ -10,3 +10,4 @@ apps/obra/tests/pantallas/capturas/
 apps/colonia/tests/pantallas/capturas/
 !apps/*/web/.env.production
 tests/humo-capturas/
+presentacion/
