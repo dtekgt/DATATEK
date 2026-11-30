@@ -6,7 +6,7 @@ Fuego, Colonia y Obra quedaron a medias: su trabajo está en estos paquetes git,
 
 Para retomar uno (ejemplo Fuego):
 
-    git fetch pausa/fuego.bundle HEAD:retomar-fuego
+    git fetch pausa/fuego.bundle "$(git bundle list-heads pausa/fuego.bundle | cut -d" " -f2):retomar-fuego"
     git log --oneline 2230309..retomar-fuego
 
 Cada paquete parte de 2230309. Revisar, terminar, correr `npm test` y `npm run pantallas:<producto>`, y mezclar.
